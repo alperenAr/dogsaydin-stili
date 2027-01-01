@@ -1,0 +1,61 @@
+name: Kahveci Stili Render (9 Dk)
+
+on:
+  workflow_dispatch:
+    inputs:
+      film_adi:
+        description: 'Film klasör adı'
+        required: true
+        default: 'polat-alemdar'
+      altyazi:
+        description: 'Ses yoksa --altyazi yazın, ses varsa boş bırakın'
+        required: false
+        default: '--altyazi'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Depoyu İndir
+        uses: actions/checkout@v4
+
+      - name: Node.js Kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Python Kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Chrome ve FFmpeg Kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg wget gnupg
+          wget -q -O - https://google.com | sudo apt-key add -
+          sudo sh -c 'echo "deb [arch=amd64] http://google.com stable main" >> /etc/apt/sources.list.d/google.list'
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+
+      - name: Paketleri Kur
+        run: |
+          npm install
+          pip install -r requirements.txt
+
+      - name: Kelime Zamanları ve Sesi Üret
+        run: |
+          python ses-araclari/zamanla.py 2-kahveci/filmler/${{ github.event.inputs.film_adi }}
+          python 2-kahveci/filmler/${{ github.event.inputs.film_adi }}/ses/ses_yap.py
+
+      - name: Videoyu Render Al
+        working-directory: 2-kahveci
+        run: |
+          node render.mjs --film=${{ github.event.inputs.film_adi }} --workers=4 ${{ github.event.inputs.altyazi }}
+
+      - name: Videoyu Yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.film_adi }}-9dk-video
+          path: 2-kahveci/out/*.mp4
